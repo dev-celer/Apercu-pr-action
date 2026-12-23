@@ -52,15 +52,17 @@ runs:
       run: |
         chmod +x ${{ github.action_path }}/apercu
 
+        EXIT_CODE=0
         if [[ "${{ inputs.debug }}" == 'true' ]]; then
-          APERCU_OUTPUT=$(${{ github.action_path }}/apercu -j --markdown-file .body.md -d -s .apercu-state.json preview)
+          APERCU_OUTPUT=$(${{ github.action_path }}/apercu -j --markdown-file .body.md -d -s .apercu-state.json preview) || EXIT_CODE=$?
         else
-          APERCU_OUTPUT=$(${{ github.action_path }}/apercu -j --markdown-file .body.md -s .apercu-state.json preview)
+          APERCU_OUTPUT=$(${{ github.action_path }}/apercu -j --markdown-file .body.md -s .apercu-state.json preview) || EXIT_CODE=$?
         fi
 
-        DATABASE_CONNECTIONS="$(echo "$APERCU_OUTPUT" | grep "DATABASE_CONNECTIONS" | cut -d "=" -f 2-)"
+        DATABASE_CONNECTIONS="$(echo "$APERCU_OUTPUT" | grep "DATABASE_CONNECTIONS" | cut -d "=" -f 2- || true)"
         echo "database_connections=${DATABASE_CONNECTIONS}" >> $GITHUB_OUTPUT
-    - if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+        exit $EXIT_CODE
+    - if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' }}
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -83,7 +85,7 @@ runs:
             fi
           fi
         fi
-    - if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+    - if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' }}
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash
